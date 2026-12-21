@@ -1,8 +1,24 @@
-# airpinch 🤏
+<p align="center">
+  <img src="assets/banner.png" alt="airpinch: control your computer with your hand in the air" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/avocat7/airpinch/actions/workflows/tests.yml"><img src="https://github.com/avocat7/airpinch/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <img src="https://img.shields.io/badge/python-3.9%E2%80%933.12-blue" alt="Python 3.9–3.12">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="macOS | Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/avocat7/airpinch" alt="MIT license"></a>
+</p>
 
 **Control your computer with your hand in the air: just a webcam, no extra hardware.**
 
 Point with your index finger to move the cursor, pinch to click, pinch and move to scroll. It runs on macOS and Linux (X11 and Wayland), entirely on your machine: frames from the camera never leave it.
+
+- 🤏 **Native-feeling gestures:** click, double click, scroll, right click, drag, back/forward, desktops, zoom
+- 🎯 **Precise:** the cursor holds still while you pinch, so you can hit small buttons
+- 🧈 **Smooth:** jitter filtering plus 120 Hz cursor gliding between camera frames
+- 🔒 **Private:** no network, no account, no telemetry; about 500 lines of Python you can read in one sitting
+
+![The preview window in each gesture state](assets/gestures.png)
 
 ## Quick start
 
@@ -90,6 +106,19 @@ Webcam → [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solu
 | [airpinch.py](airpinch.py) | camera, gesture recognition, cursor |
 | [out_mac.py](out_mac.py) / [out_linux.py](out_linux.py) | mouse, scroll and keyboard events per platform |
 | [test_airpinch.py](test_airpinch.py) | tests: `.venv/bin/pip install pytest && .venv/bin/python -m pytest -q` |
+
+## Privacy
+
+airpinch makes no network requests. Camera frames are processed in memory and never saved, unless you pass `--log`, which writes only the recognised gesture per frame (text, no images).
+
+## Troubleshooting
+
+- **The cursor does not move (macOS):** give your terminal Accessibility access, then restart the terminal.
+- **"Cannot open camera":** allow Camera access for the terminal, or try `--camera 1` if you have several cameras.
+- **`pip install` fails on mediapipe:** check `python --version`; it must be 3.9–3.12.
+- **Gestures misfire:** run with the preview (the default) and watch the status pill and the `pinch` values, then see [Tuning](#tuning).
+
+Found a bug or have an idea? [Open an issue](https://github.com/avocat7/airpinch/issues). Pull requests are welcome; run the tests first.
 
 ## License
 
