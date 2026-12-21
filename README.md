@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="airpinch: control your computer with your hand in the air" width="100%">
+  <img src="assets/banner.png" alt="airpinch: your webcam is now a trackpad" width="100%">
 </p>
 
 <p align="center">
@@ -9,16 +9,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/avocat7/airpinch" alt="MIT license"></a>
 </p>
 
-**Control your computer with your hand in the air: just a webcam, no extra hardware.**
+Lean back, raise a hand, and use your computer from across the desk. airpinch turns the webcam you already have into a trackpad: point to move the cursor, pinch to click, pinch and pull to scroll the page like a sheet of paper.
 
-Point with your index finger to move the cursor, pinch to click, pinch and move to scroll. It runs on macOS and Linux (X11 and Wayland), entirely on your machine: frames from the camera never leave it.
+Handy when your hands are covered in flour and the recipe is on screen, when you're eating and reading, when you present without a clicker. Or just to show your friends.
 
-- 🤏 **Native-feeling gestures:** click, double click, scroll, right click, drag, back/forward, desktops, zoom
-- 🎯 **Precise:** the cursor holds still while you pinch, so you can hit small buttons
-- 🧈 **Smooth:** jitter filtering plus 120 Hz cursor gliding between camera frames
-- 🔒 **Private:** no network, no account, no telemetry; about 500 lines of Python you can read in one sitting
-
-![The preview window in each gesture state](assets/gestures.png)
+It's about 500 lines of Python for macOS and Linux. Nothing goes over the network, so you can read all of it before you run it.
 
 ## Quick start
 
@@ -50,20 +45,19 @@ Quit with `q` in the preview window or Ctrl+C.
 
 ## Gestures
 
-| Gesture | Action |
-|---|---|
-| ☝️ Index finger up (middle may be up too) | move the cursor |
-| 🤏 Thumb + index pinch | left click; twice = double click, three times = triple |
-| 🤏 Thumb + index pinch and move | scroll: the page follows your fingers. Release, move back, pinch again to keep going |
-| Thumb + middle pinch | right click |
-| Thumb + middle pinch and move | select / drag (left button held) |
-| Three fingers up, swipe | right = Back, left = Forward |
-| 🖐 Open palm, quick swipe | left/right = switch desktop, up = Mission Control, down = app windows |
-| ✊ Fist or hand down | nothing, rest |
-| Both hands, index fingers up, spread / bring together | zoom in / out |
-| 🖐🖐 Both palms open for 1 s | pause / resume |
+![Gestures: move, click, scroll, right click, drag, switch desktops](assets/gestures.png)
 
-On Linux, zoom is Ctrl+/Ctrl−, Back/Forward is Alt+←/→, desktops are Ctrl+Alt+←/→, palm up presses Super, and there is no palm-down swipe.
+Pinch twice for a double click, three times for a triple. To scroll a long page, pinch and pull, let go, move your hand back, and pinch again, just like flicking a trackpad.
+
+| Also | |
+|---|---|
+| Three fingers up, swipe | right = Back, left = Forward |
+| Open palm, swipe up / down | Mission Control / app windows |
+| Both index fingers up, spread or bring together | zoom in / out |
+| Both palms open for a second | pause / resume |
+| Fist or hand down | nothing, your hand rests |
+
+On Linux, zoom is Ctrl+/Ctrl−, Back/Forward is Alt+←/→, desktops are Ctrl+Alt+←/→, a palm swipe up presses Super, and there is no palm swipe down.
 
 ## Options
 
