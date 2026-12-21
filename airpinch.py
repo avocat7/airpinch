@@ -36,7 +36,8 @@ MODEL = Path(__file__).with_name("hand_landmarker.task")
 
 # Tuning. Pinch values are thumb-finger tip distance divided by palm length (wrist -> middle knuckle).
 PINCH_DOWN, PINCH_UP = 0.30, 0.42   # hysteresis, so a held pinch does not flicker
-PINCH_MARGIN = 0.15                 # the pinching finger must be this much closer to the thumb than the other one, or it is ambiguous
+PINCH_MARGIN = 0.15                 # a middle pinch counts only if the middle tip is this much closer to the thumb than the index tip
+RECENTER = 1500                     # screen px of hand travel that shrink the cursor's leftover offset from the hand ~2.7x (slow: no sideways drift)
 FREEZE = 0.50                       # cursor stops while the thumb approaches, so the click lands where you aimed
 DRAG_MOVE = 40                      # screen px a pinch must travel to become a drag instead of a click
 DOUBLE_CLICK = 0.5                  # s between pinch releases that still counts as a double click
@@ -84,14 +85,14 @@ class Glide:
     def __init__(self):
         self.pos = self.target = None
         self.kind = "move"
-        self.lock = threading.Lock()
-        if GLIDE_HZ:
+        self.lock, self.hz = threading.Lock(), GLIDE_HZ
+        if self.hz:
             threading.Thread(target=self._loop, daemon=True).start()
 
     def to(self, xy, kind="move"):
         with self.lock:
             self.target, self.kind = np.array(xy, float), kind
-            if not GLIDE_HZ:
+            if not self.hz:
                 self.pos = self.target
                 out.mouse(kind, self.pos)
 
@@ -103,9 +104,9 @@ class Glide:
             out.mouse(kind, self.pos, clicks)
 
     def _loop(self):
-        k = 1 - math.exp(-1 / (GLIDE_HZ * GLIDE_TAU))
+        k = 1 - math.exp(-1 / (self.hz * GLIDE_TAU))
         while True:
-            time.sleep(1 / GLIDE_HZ)
+            time.sleep(1 / self.hz)
             with self.lock:
                 if self.target is None:
                     continue
@@ -183,8 +184,10 @@ class Controller:
         self.rects = np.array(rects if display is None else [rects[display]], float)
         self.lo, self.hi = self.rects[:, :2].min(0), self.rects[:, 2:].max(0)
         self.filter = OneEuro()
-        self.grip_filter = OneEuro()    # the thumb-index pinch point, for scrolling
+        self.grip_filter = OneEuro(min_cutoff=1.5, beta=0.05)  # the pinch point, for scrolling: snappier than the cursor, so the page keeps up
         self.cursor = None              # where the cursor is headed (Glide eases the real one there)
+        self.offset = np.zeros(2)       # cursor minus hand: lets the cursor resume where it stopped instead of jumping to the hand
+        self.held, self.last_tip = False, None  # held: the cursor was frozen (pinch, freeze, other mode) since it last moved
         self.glide = Glide()
         self.mode, self.pending, self.pending_n = "idle", "idle", 0
         self.pinch = None               # the pinch in progress: start time, tip, cursor, drag/done flags
@@ -288,7 +291,9 @@ class Controller:
 
         if self.mode == "point":
             self.point(tip, pinch, curled, t, grip)
-        elif self.mode in ("palm", "three"):
+            return
+        self.held = True
+        if self.mode in ("palm", "three"):
             self.swipe(norm, t)
 
     def point(self, tip, pinch, curled, t, grip=None):
@@ -297,13 +302,23 @@ class Controller:
         s = self.pinch
         if s is None:
             f = min(pinch, key=pinch.get)
-            other = "middle" if f == "index" else "index"
-            clear = curled[other] or pinch[other] - pinch[f] > PINCH_MARGIN  # not both fingers near the thumb
+            # Index is the main finger: a half-bent middle near the thumb must not block clicks and scrolls.
+            # A middle pinch (right click) needs a clear lead, so an index pinch is never read as one.
+            clear = f == "index" or curled["index"] or pinch["index"] - pinch["middle"] > PINCH_MARGIN
             if pinch[f] < PINCH_DOWN and clear and not curled[f]:
                 self.pinch = {"f": f, "tip": tip, "last": grip, "at": self.cursor.copy(), "moved": False}
+                self.held = True
             elif min(pinch.values()) > FREEZE:
-                self.cursor = tip
+                if self.held or self.last_tip is None:  # after a pinch or a freeze: carry on from where the cursor is, no jump
+                    self.offset, self.held = self.cursor - tip, False
+                else:  # and drift back under the hand as it moves, so the hand-to-screen mapping returns
+                    self.offset *= math.exp(-dist(tip, self.last_tip) / RECENTER)
+                self.last_tip = tip
+                self.cursor = self.on_screen(tip + self.offset)
+                self.offset = self.cursor - tip  # pushing past a screen edge drags the offset along, like a mouse
                 self.glide.to(self.cursor)
+            else:
+                self.held = True
             return
         f = s["f"]
         if curled[f]:  # the hand closed into a fist: cancel, do not click

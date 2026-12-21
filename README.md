@@ -62,6 +62,7 @@ On Linux, zoom is Ctrl+/Ctrl−, Back/Forward is Alt+←/→, desktops are Ctrl+
 
 - **A click fires when you release the pinch**, not when your fingers meet. Closing your hand into a fist is never a click, and while you hold a pinch you can still decide whether to scroll or drag.
 - **The cursor follows your index knuckle**, not the fingertip. The tip bends when you pinch, the knuckle stays put, so clicks land on small buttons. The cursor also freezes while your thumb closes in.
+- **No jump after a pinch.** When you release a scroll or a click, the cursor carries on from where it stopped instead of leaping to where your hand now is, like lifting a mouse. It drifts back under your hand gradually as you move.
 - **The cursor glides.** The camera delivers ~30 frames a second; the cursor is updated 120 times a second and eased between frames.
 - **Index and middle are never confused.** If both are near the thumb, nothing happens until one is clearly closer. A thumb resting on a curled middle finger is not a pinch.
 
@@ -75,9 +76,10 @@ Every threshold is a constant at the top of [airpinch.py](airpinch.py). The prev
 | Hard to reach the screen edges | shrink `BOX` (the grey frame in the preview is the whole screen) |
 | Cursor jittery / laggy | `OneEuro(min_cutoff, beta)` in `Controller`: lower `min_cutoff` = calmer, higher `beta` = snappier |
 | A click turns into a scroll or drag | raise `DRAG_MOVE` |
-| Index and middle mixed up / pinch not detected | raise / lower `PINCH_MARGIN` |
+| Right click fires instead of a left click / right click hard to trigger | raise / lower `PINCH_MARGIN` |
 | Cursor smooth but behind | lower `GLIDE_TAU`; `GLIDE_HZ = 0` turns gliding off |
 | Scroll too slow or fast / wrong direction | `SCROLL_GAIN`; negative reverses it |
+| Cursor drifts sideways after a scroll / stays off from the hand too long | raise / lower `RECENTER` |
 
 ## How it works
 

@@ -75,8 +75,11 @@ def test_pinches(monkeypatch):
     ev.clear(); c.point(here, pi(0.1), no, 12.0); c.point(here, pi(0.1), {"index": True, "middle": False}, 12.1); c.point(here, pi(0.5), no, 12.2)
     assert not [e for e in ev if e[0] != "move"]       # closing into a fist never clicks
 
-    ev.clear(); c.point(here, {"index": 0.2, "middle": 0.25}, no, 13.0); c.point(here, pi(0.5), no, 13.1)
-    assert not [e for e in ev if e[0] != "move"]       # both fingers at the thumb: ambiguous, no click
+    ev.clear(); c.point(here, {"index": 0.25, "middle": 0.2}, no, 13.0); c.point(here, pi(0.5), no, 13.1)
+    assert not [e for e in ev if e[0] != "move"]       # middle only a bit closer than index: no right click
+
+    ev.clear(); c.point(here, {"index": 0.1, "middle": 0.2}, no, 13.5); c.point(here, pi(0.5), no, 13.6)
+    assert [k for k, _ in ev] == ["down", "up"]        # a half-bent middle near the thumb does not block an index click
 
     ev.clear(); c.point(here, pm(0.1), {"index": False, "middle": True}, 14.0); c.point(here, pm(0.5), no, 14.1)
     assert not [e for e in ev if e[0] != "move"]       # thumb resting on a curled middle finger is not a pinch
@@ -91,7 +94,8 @@ def test_glide_eases_to_the_target(monkeypatch):
     assert xs[-1] == 300 and len({x for x in xs if 0 < x < 300}) > 3   # got there through in-between steps
 
 
-def test_preview_draws_every_state():
+def test_preview_draws_every_state(monkeypatch):
+    recorder(monkeypatch)
     c = Controller()
     frame = np.zeros((540, 960, 3), np.uint8)
     lm = hand({"index"}) / 400 + (0.5, 0.8, 0)
@@ -100,3 +104,18 @@ def test_preview_draws_every_state():
         assert airpinch.draw(frame, [lm], c).shape == frame.shape
     c.pinch, c.paused = None, True
     assert airpinch.draw(frame, [], c).shape == frame.shape
+
+
+def test_cursor_does_not_jump_after_a_scroll(monkeypatch):
+    recorder(monkeypatch)
+    c = Controller()
+    c.cursor = np.array([500.0, 300.0])
+    no, open_, pinched = {"index": False, "middle": False}, {"index": 0.8, "middle": 0.8}, {"index": 0.1, "middle": 0.8}
+    c.point(np.array([500.0, 300.0]), open_, no, 0.0)
+    c.point(np.array([500.0, 300.0]), pinched, no, 0.1)            # grab
+    c.point(np.array([500.0, 700.0]), pinched, no, 0.2)            # scroll: hand moves 400 px down
+    c.point(np.array([500.0, 700.0]), open_, no, 0.3)              # release
+    c.point(np.array([500.0, 700.0]), open_, no, 0.4)
+    assert np.allclose(c.cursor, (500, 300))                       # stays where it was
+    c.point(np.array([520.0, 700.0]), open_, no, 0.5)
+    assert c.cursor[0] == 520 and 300 < c.cursor[1] < 310         # moves with the hand (20 px), drifting back under it
