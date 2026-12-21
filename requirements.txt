@@ -1,0 +1,5 @@
+mediapipe>=0.10.30
+opencv-python
+numpy
+pyobjc-framework-Quartz; sys_platform == "darwin"
+evdev; sys_platform == "linux"
