@@ -4,8 +4,6 @@
 
 Point with your index finger to move the cursor, pinch to click, pinch and move to scroll. It runs on macOS and Linux (X11 and Wayland), entirely on your machine: frames from the camera never leave it.
 
-[Русская версия](README.ru.md)
-
 ## Quick start
 
 You need Python **3.9–3.12** (MediaPipe has no wheels for newer versions yet) and a webcam.
