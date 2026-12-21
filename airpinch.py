@@ -361,15 +361,77 @@ class Controller:
         self.swipe_until, self.trail = t + SWIPE_COOLDOWN, []
 
 
-def draw(frame, hands, info):
+def status(ctl):
+    """(label, BGR accent colour) for the preview."""
+    if ctl.palms_since is not None:
+        return "HOLD TO " + ("RESUME" if ctl.paused else "PAUSE"), (90, 90, 240)
+    if ctl.paused:
+        return "PAUSED", (90, 90, 240)
+    if ctl.zoom_ref is not None:
+        return "ZOOM", (80, 220, 255)
+    if ctl.pinch:
+        return {("index", False): ("CLICK", (120, 230, 120)), ("index", True): ("SCROLL", (255, 140, 200)),
+                ("middle", False): ("RIGHT CLICK", (60, 170, 255)), ("middle", True): ("DRAG", (60, 170, 255))}[ctl.pinch["f"], ctl.pinch["moved"]]
+    return {"point": ("CURSOR", (255, 191, 64)), "palm": ("SWIPE", (235, 235, 235)),
+            "three": ("BACK / FORWARD", (235, 235, 235))}.get(ctl.mode, ("REST", (170, 170, 170)))
+
+
+def rounded(img, p0, p1, r, color):
+    (x0, y0), (x1, y1) = p0, p1
+    cv2.rectangle(img, (x0 + r, y0), (x1 - r, y1), color, -1, cv2.LINE_AA)
+    cv2.rectangle(img, (x0, y0 + r), (x1, y1 - r), color, -1, cv2.LINE_AA)
+    for c in ((x0 + r, y0 + r), (x1 - r, y0 + r), (x0 + r, y1 - r), (x1 - r, y1 - r)):
+        cv2.circle(img, c, r, color, -1, cv2.LINE_AA)
+
+
+def draw(frame, hands, ctl):
     h, w = frame.shape[:2]
-    x0, x1, y0, y1 = BOX
-    cv2.rectangle(frame, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h)), (90, 90, 90), 1)
+    aa, white = cv2.LINE_AA, (255, 255, 255)
+    label, accent = status(ctl) if hands else ("SHOW YOUR HAND", (200, 200, 200))
+
+    # dim everything but the area the knuckle maps to the screen, and mark its corners
+    x0, x1, y0, y1 = (np.array(BOX) * (w, w, h, h)).astype(int)
+    out_ = (frame * 0.6).astype(np.uint8)
+    out_[y0:y1, x0:x1] = frame[y0:y1, x0:x1]
+    frame = out_
+    for cx, cy, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+        cv2.line(frame, (cx, cy), (cx + 22 * sx, cy), white, 2, aa)
+        cv2.line(frame, (cx, cy), (cx, cy + 22 * sy), white, 2, aa)
+
     for lm in hands:
         xy = (lm[:, :2] * (w, h)).astype(int)
+        P = lambda i: (int(xy[i][0]), int(xy[i][1]))
+        glow = frame.copy()
         for a, b in CONNECTIONS:
-            cv2.line(frame, tuple(xy[a]), tuple(xy[b]), (80, 200, 255), 2)
-    cv2.putText(frame, info, (12, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 0), 2)
+            cv2.line(glow, P(a), P(b), accent, 9, aa)
+        frame = cv2.addWeighted(glow, 0.35, frame, 0.65, 0)
+        for a, b in CONNECTIONS:
+            cv2.line(frame, P(a), P(b), white, 2, aa)
+        for i in range(21):
+            cv2.circle(frame, P(i), 6 if i in (4, 8, 12) else 3, accent if i in (4, 8, 12) else white, -1, aa)
+        palm = max(dist(xy[0], xy[9]), 1)
+        for tip in (8, 12):  # a line from the thumb that thickens as a pinch closes in; none to a curled finger
+            k = 1 - dist(xy[4], xy[tip]) / palm / FREEZE
+            if k > 0 and dist(xy[0], xy[tip]) > dist(xy[0], xy[tip - 2]):
+                cv2.line(frame, P(4), P(tip), accent, 1 + int(4 * k), aa)
+        if ctl.pinch and len(hands) == 1:
+            m = tuple(int(v) for v in (xy[4] + xy[8 if ctl.pinch["f"] == "index" else 12]) // 2)
+            cv2.circle(frame, m, 16, accent, 2, aa)
+            cv2.circle(frame, m, 7, accent, -1, aa)
+
+    # status pill, wordmark, tuning line
+    font = cv2.FONT_HERSHEY_DUPLEX
+    (tw, th), _ = cv2.getTextSize(label, font, 0.75, 1)
+    over = frame.copy()
+    rounded(over, (18, 18), (18 + 58 + tw, 62), 22, (24, 24, 24))
+    frame = cv2.addWeighted(over, 0.65, frame, 0.35, 0)
+    cv2.circle(frame, (42, 40), 8, accent, -1, aa)
+    cv2.putText(frame, label, (60, 40 + th // 2), font, 0.75, white, 1, aa)
+    (ww, _), _ = cv2.getTextSize("airpinch", font, 0.6, 1)
+    cv2.putText(frame, "airpinch", (w - ww - 20, 46), font, 0.6, (230, 230, 230), 1, aa)
+    cv2.putText(frame, ctl.info, (20, h - 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (190, 190, 190), 1, aa)
+    if ctl.paused:
+        cv2.rectangle(frame, (0, 0), (w - 1, h - 1), accent, 6)
     return frame
 
 
@@ -405,7 +467,7 @@ def main():
             if log:
                 log.write(f"{t:.3f}\t{len(hands)}\t{ctl.info}\n")
             if not args.no_preview:
-                cv2.imshow("airpinch", draw(cv2.resize(frame, (640, 360)), hands, ctl.info))
+                cv2.imshow("airpinch", draw(cv2.resize(frame, (960, 540)), hands, ctl))
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
     except KeyboardInterrupt:

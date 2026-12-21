@@ -89,3 +89,14 @@ def test_glide_eases_to_the_target(monkeypatch):
     g.to((0, 0)); time.sleep(0.05); g.to((300, 0)); time.sleep(0.3)
     xs = [p[0] for p in sent]
     assert xs[-1] == 300 and len({x for x in xs if 0 < x < 300}) > 3   # got there through in-between steps
+
+
+def test_preview_draws_every_state():
+    c = Controller()
+    frame = np.zeros((540, 960, 3), np.uint8)
+    lm = hand({"index"}) / 400 + (0.5, 0.8, 0)
+    for pinch in (None, {"f": "index", "moved": True}, {"f": "middle", "moved": False}):
+        c.pinch = pinch
+        assert airpinch.draw(frame, [lm], c).shape == frame.shape
+    c.pinch, c.paused = None, True
+    assert airpinch.draw(frame, [], c).shape == frame.shape
