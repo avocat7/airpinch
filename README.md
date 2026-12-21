@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="airpinch: your webcam is now a trackpad" width="100%">
+  <img src="assets/banner.svg" alt="airpinch: your webcam is now a trackpad. Point to move, pinch to click, pinch and pull to scroll." width="100%">
 </p>
 
 <p align="center">
@@ -45,13 +45,17 @@ Quit with `q` in the preview window or Ctrl+C.
 
 ## Gestures
 
-![Gestures: move, click, scroll, right click, drag, switch desktops](assets/gestures.png)
+Keep your index finger up, the way you'd point at something.
 
-Pinch twice for a double click, three times for a triple. To scroll a long page, pinch and pull, let go, move your hand back, and pinch again, just like flicking a trackpad.
-
-| Also | |
+| Do this | It does |
 |---|---|
+| Move your hand | moves the cursor |
+| Touch thumb to index, let go | click (twice: double click) |
+| Touch thumb to index and pull | scroll; let go, move back, pinch again to keep going |
+| Touch thumb to middle finger, let go | right click |
+| Touch thumb to middle finger and move | drag, select text |
 | Three fingers up, swipe | right = Back, left = Forward |
+| Open palm, swipe left / right | switch desktops |
 | Open palm, swipe up / down | Mission Control / app windows |
 | Both index fingers up, spread or bring together | zoom in / out |
 | Both palms open for a second | pause / resume |
