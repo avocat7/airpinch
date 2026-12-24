@@ -52,7 +52,7 @@ ACTIONS = {
     "overview": [_WIN, _TAB], "app_windows": [_WIN, ord("D")],  # Task View / show desktop, like a trackpad swipe
 }
 
-_wheel = [0.0, 0.0]        # wheel units (120 per notch) too small to send yet: (y, x)
+_wheel = [0, 0]            # scroll not sent yet, in 1/120 px so that whole pixels add up exactly: (y, x)
 _down_at = None            # where the left button last went down
 
 
@@ -111,11 +111,11 @@ def mouse(kind, xy, clicks=1):  # Windows counts double clicks itself, from the 
 def scroll(dy, dx):
     """Pixels; positive dy goes up the page, positive dx to the left (same as macOS)."""
     for i, (flag, px) in enumerate([(_WHEEL, dy), (_HWHEEL, -dx)]):
-        _wheel[i] += px * 120 / PX_PER_NOTCH
-        units = int(_wheel[i])
+        _wheel[i] += px * 120
+        units = int(_wheel[i] / PX_PER_NOTCH)  # 120 per notch
         if units:
             _send(_mouse(flag, data=units))
-            _wheel[i] -= units
+            _wheel[i] -= units * PX_PER_NOTCH
 
 
 def action(name):

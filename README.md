@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/avocat7/airpinch/actions/workflows/tests.yml"><img src="https://github.com/avocat7/airpinch/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/badge/python-3.9%E2%80%933.12-blue" alt="Python 3.9–3.12">
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="macOS | Linux">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS | Windows | Linux">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/avocat7/airpinch" alt="MIT license"></a>
 </p>
 
@@ -13,7 +13,7 @@ Lean back, raise a hand, and use your computer from across the desk. airpinch tu
 
 Handy when your hands are covered in flour and the recipe is on screen, when you're eating and reading, when you present without a clicker. Or just to show your friends.
 
-It's about 500 lines of Python for macOS and Linux. Nothing goes over the network, so you can read all of it before you run it.
+It's about 500 lines of Python for macOS, Windows and Linux. Nothing goes over the network, so you can read all of it before you run it.
 
 ## Quick start
 
@@ -28,6 +28,18 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 The first time, macOS asks to give your terminal **Camera** access. Also turn it on under **System Settings → Privacy & Security → Accessibility** for your terminal, or the cursor will not move.
+
+### Windows
+
+Windows 10 or 11, 64-bit. In PowerShell, with [Python 3.12](https://www.python.org/downloads/) and [Git](https://git-scm.com/download/win) installed:
+
+```powershell
+git clone https://github.com/avocat7/airpinch; cd airpinch
+py -3.12 -m venv .venv; .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python airpinch.py
+```
+
+Without Python: open the latest green run under [Actions](https://github.com/avocat7/airpinch/actions/workflows/tests.yml) (you need to be signed in to GitHub), download **airpinch-windows** from its Artifacts, unzip it and start `airpinch.exe`. The app is not signed, so SmartScreen may ask first: **More info → Run anyway**.
 
 ### Linux
 
@@ -61,9 +73,13 @@ Keep your index finger up, the way you'd point at something.
 | Both palms open for a second | pause / resume |
 | Fist or hand down | nothing, your hand rests |
 
+On Windows, zoom is Ctrl+/Ctrl−, Back/Forward is Alt+←/→, desktops are Ctrl+Win+←/→, a palm swipe up opens Task View (Win+Tab) and down shows the desktop (Win+D).
+
 On Linux, zoom is Ctrl+/Ctrl−, Back/Forward is Alt+←/→, desktops are Ctrl+Alt+←/→, a palm swipe up presses Super, and there is no palm swipe down.
 
 ## Options
+
+On Windows, write `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 ```bash
 .venv/bin/python airpinch.py --no-preview     # no camera window, lower CPU
@@ -97,13 +113,13 @@ Every threshold is a constant at the top of [airpinch.py](airpinch.py). The prev
 
 ## How it works
 
-Webcam → [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) (21 points per hand) → a small gesture state machine → native mouse events (Quartz on macOS, `/dev/uinput` on Linux). A One Euro filter removes jitter without adding lag to fast moves. Recognition takes ~5 ms a frame on an Apple M4.
+Webcam → [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) (21 points per hand) → a small gesture state machine → native mouse events (Quartz on macOS, `SendInput` on Windows, `/dev/uinput` on Linux). A One Euro filter removes jitter without adding lag to fast moves. Recognition takes ~5 ms a frame on an Apple M4.
 
 | File | What |
 |---|---|
 | [airpinch.py](airpinch.py) | camera, gesture recognition, cursor |
-| [out_mac.py](out_mac.py) / [out_linux.py](out_linux.py) | mouse, scroll and keyboard events per platform |
-| [test_airpinch.py](test_airpinch.py) | tests: `.venv/bin/pip install pytest && .venv/bin/python -m pytest -q` |
+| [out_mac.py](out_mac.py) / [out_win.py](out_win.py) / [out_linux.py](out_linux.py) | mouse, scroll and keyboard events per platform |
+| [test_airpinch.py](test_airpinch.py), [test_out_win.py](test_out_win.py) (Windows; moves your cursor) | tests: `.venv/bin/pip install pytest && .venv/bin/python -m pytest -q` |
 
 ## Privacy
 
@@ -112,7 +128,9 @@ airpinch makes no network requests. Camera frames are processed in memory and ne
 ## Troubleshooting
 
 - **The cursor does not move (macOS):** give your terminal Accessibility access, then restart the terminal.
-- **"Cannot open camera":** allow Camera access for the terminal, or try `--camera 1` if you have several cameras.
+- **Clicks do nothing in some windows (Windows):** those programs run as administrator (Task Manager, installers). Start airpinch from an administrator terminal to control them.
+- **`DLL load failed` (Windows):** install the [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+- **"Cannot open camera":** allow Camera access for the terminal (on Windows: Settings → Privacy & security → Camera → let desktop apps access your camera), close other apps that use it, or try `--camera 1` if you have several cameras.
 - **`pip install` fails on mediapipe:** check `python --version`; it must be 3.9–3.12.
 - **Gestures misfire:** run with the preview (the default) and watch the status pill and the `pinch` values, then see [Tuning](#tuning).
 
