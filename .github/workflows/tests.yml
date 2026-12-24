@@ -15,4 +15,14 @@ jobs:
           gh release download -R obsproject/obs-studio -p $n -D obs; Expand-Archive "obs\$n" obs\x
           Get-ChildItem obs\x -Recurse -Filter "obs-virtualcam-module*.dll" | ForEach-Object { $_.FullName; $p = Start-Process regsvr32 -ArgumentList "/s","`"$($_.FullName)`"" -Wait -PassThru; $p.ExitCode }
         env: {GH_TOKEN: "${{ github.token }}"}
-      - run: pip install pygrabber; python -c "from pygrabber.dshow_graph import FilterGraph; print('T devices', FilterGraph().get_input_devices())"; python e2e.py
+      - run: |
+          pip install pyvirtualcam
+          $p = Start-Process python -ArgumentList "send.py" -PassThru -NoNewWindow
+          Start-Sleep 6
+          python -c "import cv2; print('T cv', cv2.__version__)"
+          python e2e.py
+          python real.py
+          pip uninstall -y opencv-python opencv-contrib-python; pip install "opencv-python<5"
+          python -c "import cv2; print('T cv', cv2.__version__)"
+          python e2e.py
+          python real.py
