@@ -20,7 +20,7 @@ def cursor():
     return p.x, p.y
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")  # one window for all tests: Tk does not always survive being started again
 def window():
     root = tk.Tk()
     root.geometry("500x400+100+100")
