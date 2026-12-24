@@ -2,12 +2,39 @@ name: tests
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
+
+  windows-app:  # airpinch.exe, for people without Python: download it from the run's Artifacts
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm --name airpinch --collect-all mediapipe --add-data "hand_landmarker.task;." airpinch.py
+      - name: The app starts from a non-English folder, loads the model and gets as far as the camera
+        shell: python
+        run: |
+          import shutil, subprocess
+          shutil.copytree("dist/airpinch", "dist/Программа")
+          r = subprocess.run(["dist/Программа/airpinch.exe", "--camera", "9"], input="\n", capture_output=True, text=True, timeout=180)
+          print(r.stdout, r.stderr)
+          assert "Cannot open camera 9" in r.stderr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: airpinch-windows
+          path: dist/airpinch

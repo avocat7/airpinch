@@ -1,4 +1,4 @@
-"""airpinch: control the computer with your hands in the air: webcam -> MediaPipe landmarks -> mouse/keyboard events (macOS, Linux).
+"""airpinch: control the computer with your hands in the air: webcam -> MediaPipe landmarks -> mouse/keyboard events (macOS, Windows, Linux).
 
 Gestures (one hand):
   index finger up (middle may be up too)   move the cursor
@@ -7,13 +7,13 @@ Gestures (one hand):
   + quick thumb-middle pinch   right click
   + thumb-middle pinch and move  drag / select (left button held)
   index + middle + ring up   swipe left/right = Back / Forward
-  open palm, fast swipe      left/right = switch desktop, up = Mission Control / Activities, down = App Exposé (mac)
+  open palm, fast swipe      left/right = switch desktop, up = Mission Control / Task View / Activities, down = app windows (mac), show desktop (Windows)
   fist / hand down           nothing, rest
 Two hands:
   both index fingers up, spread / bring together   zoom in / out (Cmd/Ctrl + and -)
   both open palms, hold 1 s        pause / resume everything
 
-macOS: allow Camera and Accessibility for the terminal app that runs this. Linux: needs write access to /dev/uinput.
+macOS: allow Camera and Accessibility for the terminal app that runs this. Windows: nothing to set up. Linux: needs write access to /dev/uinput.
 """
 import argparse
 import math
@@ -29,6 +29,8 @@ from mediapipe.tasks.python import BaseOptions, vision
 
 if sys.platform == "darwin":
     import out_mac as out
+elif sys.platform == "win32":
+    import out_win as out
 else:
     import out_linux as out
 
@@ -144,16 +146,31 @@ def mode_of(up):
 
 # ---------- camera ----------
 
+def open_camera(index, width, height):
+    """An opened cv2.VideoCapture, or None."""
+    # Windows: DirectShow opens at once where the default (Media Foundation) can take half a minute, but a few cameras only work with the latter.
+    for api in (cv2.CAP_DSHOW, cv2.CAP_MSMF) if sys.platform == "win32" else (cv2.CAP_ANY,):
+        cap = cv2.VideoCapture(index, api)
+        if cap.isOpened():
+            if api == cv2.CAP_DSHOW:  # uncompressed 720p does not fit through USB 2 at 30 fps
+                cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+            cap.set(cv2.CAP_PROP_FPS, 60)
+            if sys.platform != "win32" or cap.read()[0]:  # DirectShow may open a camera and then give no picture
+                return cap
+        cap.release()
+    return None
+
+
 class LatestFrame:
     """Reads the camera on a thread and keeps only the newest frame, so lag never builds up."""
 
     def __init__(self, index, width, height):
-        self.cap = cv2.VideoCapture(index)
-        if not self.cap.isOpened():
-            raise SystemExit(f"Cannot open camera {index}. On macOS allow Camera access for your terminal; on Linux check --camera and that you are in the video group.")
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-        self.cap.set(cv2.CAP_PROP_FPS, 60)
+        self.cap = open_camera(index, width, height)
+        if self.cap is None:
+            raise SystemExit(f"Cannot open camera {index}. On macOS allow Camera access for your terminal; on Windows close other apps that use the camera "
+                             "and allow desktop apps under Settings -> Privacy & security -> Camera; on Linux check --camera and that you are in the video group.")
         self.frame, self.t, self.cond, self.running = None, 0.0, threading.Condition(), True
         threading.Thread(target=self._loop, daemon=True).start()
 
@@ -162,7 +179,7 @@ class LatestFrame:
             ok, f = self.cap.read()
             if ok:
                 with self.cond:
-                    self.frame, self.t = cv2.flip(f, 1), time.monotonic()
+                    self.frame, self.t = cv2.flip(f, 1), time.perf_counter()  # monotonic() has ~16 ms steps on Windows
                     self.cond.notify()
 
     def read(self):
@@ -460,7 +477,7 @@ def main():
 
     out.check()
     landmarker = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(MODEL)),
+        base_options=BaseOptions(model_asset_buffer=MODEL.read_bytes()),
         running_mode=vision.RunningMode.VIDEO, num_hands=2,
         min_hand_detection_confidence=0.6, min_hand_presence_confidence=0.6, min_tracking_confidence=0.5))
     cam = LatestFrame(args.camera, 1280, 720)
@@ -485,6 +502,8 @@ def main():
                 cv2.imshow("airpinch", draw(cv2.resize(frame, (960, 540)), hands, ctl))
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
+                if sys.platform == "win32" and cv2.getWindowProperty("airpinch", cv2.WND_PROP_VISIBLE) < 1:
+                    break  # closed with the X button
     except KeyboardInterrupt:
         pass
     finally:
@@ -494,4 +513,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BaseException as err:
+        if getattr(sys, "frozen", False) and getattr(err, "code", err):  # airpinch.exe: keep the window open so the error can be read
+            print(err, file=sys.stderr)
+            input("Press Enter to close.")
+            sys.exit(1)
+        raise
