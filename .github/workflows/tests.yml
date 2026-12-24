@@ -15,4 +15,4 @@ jobs:
           gh release download -R obsproject/obs-studio -p $n -D obs; Expand-Archive "obs\$n" obs\x
           Get-ChildItem obs\x -Recurse -Filter "obs-virtualcam-module*.dll" | ForEach-Object { $_.FullName; $p = Start-Process regsvr32 -ArgumentList "/s","`"$($_.FullName)`"" -Wait -PassThru; $p.ExitCode }
         env: {GH_TOKEN: "${{ github.token }}"}
-      - run: python e2e.py
+      - run: pip install pygrabber; python -c "from pygrabber.dshow_graph import FilterGraph; print('T devices', FilterGraph().get_input_devices())"; python e2e.py
